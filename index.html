@@ -1,0 +1,484 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Glitch Hunter | Fact-Checking Lab</title>
+    <style>
+        /* --- CSS VARIABLES & THEME --- */
+        :root {
+            --mc-green: #559C3F;
+            --mc-dark-green: #386328;
+            --mc-brown: #3D291F;
+            --mc-light-brown: #734F36;
+            --mc-stone: #7A7A7A;
+            --mc-dark-stone: #404040;
+            --mc-dirt: #866043;
+            --mc-white: #FFFFFF;
+            --mc-yellow: #FFD700;
+            --mc-red: #B3312C;
+            --pixel-border: 4px;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Courier New', Courier, monospace; /* Blocky fallback */
+            user-select: none;
+        }
+
+        body {
+            background-color: #222;
+            color: var(--mc-white);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* --- UI COMPONENTS --- */
+        .game-container {
+            width: 95%;
+            max-width: 900px;
+            height: 600px;
+            background-color: var(--mc-stone);
+            border: var(--pixel-border) solid #000;
+            box-shadow: inset -6px -6px 0px var(--mc-dark-stone), inset 6px 6px 0px #BBB;
+            position: relative;
+            display: flex;
+            flex-direction: column;
+            overflow: hidden;
+        }
+
+        .header {
+            background-color: var(--mc-dark-stone);
+            padding: 10px;
+            border-bottom: var(--pixel-border) solid #000;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .title-text {
+            color: var(--mc-yellow);
+            text-transform: uppercase;
+            font-weight: bold;
+            letter-spacing: 2px;
+            font-size: 1.2rem;
+        }
+
+        .stats {
+            display: flex;
+            gap: 15px;
+        }
+
+        .stat-item {
+            background: rgba(0,0,0,0.5);
+            padding: 5px 10px;
+            border: 2px solid #555;
+            font-size: 0.9rem;
+        }
+
+        /* --- SCENES --- */
+        .scene {
+            display: none;
+            flex: 1;
+            padding: 30px;
+            flex-direction: column;
+            align-items: center;
+            text-align: center;
+            animation: fadeIn 0.4s ease-out;
+        }
+
+        .scene.active {
+            display: flex;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        /* --- ELEMENTS --- */
+        .scroll-box {
+            background-color: #E6D5B8;
+            color: var(--mc-brown);
+            padding: 20px;
+            border: 4px solid var(--mc-light-brown);
+            max-width: 500px;
+            position: relative;
+            margin: 20px 0;
+            box-shadow: 5px 5px 0px rgba(0,0,0,0.3);
+        }
+
+        .button {
+            background-color: var(--mc-stone);
+            color: white;
+            padding: 12px 24px;
+            border: 4px solid #000;
+            box-shadow: inset -4px -4px 0px var(--mc-dark-stone), inset 4px 4px 0px #BBB;
+            cursor: pointer;
+            text-transform: uppercase;
+            font-weight: bold;
+            margin-top: 20px;
+            transition: transform 0.1s;
+        }
+
+        .button:hover {
+            transform: scale(1.05);
+            background-color: var(--mc-green);
+        }
+
+        .button:active {
+            transform: scale(0.95);
+            box-shadow: inset 4px 4px 0px var(--mc-dark-stone);
+        }
+
+        .button.secondary {
+            background-color: var(--mc-dirt);
+        }
+
+        /* --- TOOLBOX GRID --- */
+        .grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 20px;
+            margin-top: 20px;
+            width: 100%;
+        }
+
+        .tool-card {
+            background: var(--mc-dark-stone);
+            border: 4px solid #000;
+            padding: 15px;
+            height: 180px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            cursor: pointer;
+        }
+
+        .tool-card.unlocked {
+            border-color: var(--mc-yellow);
+            background: var(--mc-stone);
+        }
+
+        .tool-icon {
+            font-size: 2rem;
+            margin-bottom: 10px;
+        }
+
+        /* --- LOOT SORTER --- */
+        .inventory-area {
+            display: flex;
+            gap: 20px;
+            width: 100%;
+            justify-content: space-around;
+        }
+
+        .chest {
+            width: 200px;
+            height: 120px;
+            background: var(--mc-light-brown);
+            border: 4px solid #000;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            padding: 10px;
+        }
+
+        .loot-item {
+            padding: 10px;
+            background: #eee;
+            color: #000;
+            margin: 10px;
+            cursor: grab;
+            border: 2px solid #000;
+            font-size: 0.8rem;
+        }
+
+        /* --- TEACHER OVERLAY --- */
+        .teacher-btn {
+            position: absolute;
+            bottom: 10px;
+            right: 10px;
+            background: #444;
+            color: #aaa;
+            border: none;
+            font-size: 10px;
+            padding: 5px;
+            cursor: pointer;
+            z-index: 100;
+        }
+
+        .teacher-panel {
+            display: none;
+            position: absolute;
+            top: 50px;
+            left: 50px;
+            right: 50px;
+            bottom: 50px;
+            background: rgba(0,0,0,0.9);
+            border: 4px solid var(--mc-yellow);
+            z-index: 1000;
+            padding: 20px;
+            overflow-y: auto;
+        }
+
+        /* --- SIMULATOR --- */
+        .browser-window {
+            background: #ddd;
+            width: 100%;
+            height: 250px;
+            border: 4px solid #555;
+            color: #000;
+            text-align: left;
+            display: flex;
+            flex-direction: column;
+        }
+        .browser-tab {
+            background: #bbb;
+            padding: 5px 10px;
+            border-right: 2px solid #555;
+            font-size: 12px;
+            display: inline-block;
+        }
+        .browser-content {
+            background: white;
+            flex: 1;
+            padding: 15px;
+            font-size: 14px;
+        }
+
+    </style>
+</head>
+<body>
+
+    <div class="game-container">
+        <!-- Header / Stats -->
+        <div class="header">
+            <div class="title-text">Glitch Hunter Lab</div>
+            <div class="stats">
+                <div class="stat-item">XP: <span id="xp-val">0</span></div>
+                <div class="stat-item">LIVES: <span id="lives-val">❤❤❤</span></div>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div style="height: 10px; background: #333; width: 100%;">
+            <div id="progress-bar" style="height: 100%; background: var(--mc-green); width: 0%; transition: width 0.3s;"></div>
+        </div>
+
+        <!-- SCENE 1: THE MYSTERY BOX -->
+        <div id="scene-1" class="scene active">
+            <h2>The Mystery Scroll</h2>
+            <p>An AI has generated a strange historical fact. Is it true?</p>
+            <div class="scroll-box">
+                <p><em>"The Golden Tree of London was planted by King Henry VIII in 1540 to grow actual gold coins for the royal treasury. It was cut down during the Great Fire of 1666."</em></p>
+            </div>
+            <p>What is your initial hunch?</p>
+            <div style="display: flex; gap: 10px;">
+                <button class="button" onclick="hunch('real')">Seems Real</button>
+                <button class="button secondary" onclick="hunch('glitch')">AI Glitch!</button>
+            </div>
+        </div>
+
+        <!-- SCENE 2: THE TOOLKIT (Explain/Explore) -->
+        <div id="scene-2" class="scene">
+            <h2>Crafting the Fact-Check Toolkit</h2>
+            <p>You cannot solve mysteries without the right tools. Uncover them all.</p>
+            <div class="grid-3">
+                <div id="tool-1" class="tool-card" onclick="unlockTool(1)">
+                    <div class="tool-icon">🤖</div>
+                    <strong>Why AI Fails</strong>
+                </div>
+                <div id="tool-2" class="tool-card" onclick="unlockTool(2)">
+                    <div class="tool-icon">🔍</div>
+                    <strong>Reliability</strong>
+                </div>
+                <div id="tool-3" class="tool-card" onclick="unlockTool(3)">
+                    <div class="tool-icon">📝</div>
+                    <strong>The 5-Step Plan</strong>
+                </div>
+            </div>
+            <div id="tool-description" style="margin-top: 20px; min-height: 80px; font-style: italic;">
+                Click a tool to learn how to use it...
+            </div>
+            <button id="next-2" class="button" style="display:none" onclick="goToScene(3)">Proceed to Lab</button>
+        </div>
+
+        <!-- SCENE 3: INVENTORY SORTING (Source Analysis) -->
+        <div id="scene-3" class="scene">
+            <h2>Sorting the Loot</h2>
+            <p>Identify which sources we can trust to cross-check the King Henry VIII claim.</p>
+            <div id="loot-container" style="display:flex; flex-wrap: wrap; justify-content: center; margin-bottom: 20px;">
+                <div class="loot-item" draggable="true" id="item1" ondragstart="drag(event)">Museum-History.gov</div>
+                <div class="loot-item" draggable="true" id="item2" ondragstart="drag(event)">Henry8FanBlog.com</div>
+                <div class="loot-item" draggable="true" id="item3" ondragstart="drag(event)">National-Archives.org.uk</div>
+                <div class="loot-item" draggable="true" id="item4" ondragstart="drag(event)">AI-Chat-Daily.net</div>
+            </div>
+            <div class="inventory-area">
+                <div class="chest" ondrop="drop(event, 'trusted')" ondragover="allowDrop(event)">
+                    TRUSTED CHEST
+                </div>
+                <div class="chest" style="background: var(--mc-red);" ondrop="drop(event, 'trash')" ondragover="allowDrop(event)">
+                    THE VOID
+                </div>
+            </div>
+            <p id="sort-feedback" style="margin-top: 10px; color: var(--mc-yellow);"></p>
+            <button id="next-3" class="button" style="display:none" onclick="goToScene(4)">Use Tools</button>
+        </div>
+
+        <!-- SCENE 4: SIMULATOR (Deep Dive) -->
+        <div id="scene-4" class="scene">
+            <h2>The Search Simulator</h2>
+            <p>Cross-check the claim using your trusted sources.</p>
+            <div class="browser-window">
+                <div style="background: #ccc; padding: 2px;">
+                    <div class="browser-tab">National Archives Search</div>
+                </div>
+                <div class="browser-content">
+                    <p><strong>Search Results for "Golden Tree 1540":</strong></p>
+                    <p style="color: #444; margin-top: 10px;">- No records found for "Golden Tree" in Tudor accounts.</p>
+                    <p style="color: #444;">- King Henry VIII's currency was minted in the Tower of London, not grown.</p>
+                    <p style="color: #444;">- 1540: King Henry VIII married Anne of Cleves. No mention of magic trees.</p>
+                </div>
+            </div>
+            <p style="margin-top: 15px;">Does this evidence match the AI's claim?</p>
+            <div style="display: flex; gap: 10px;">
+                <button class="button" onclick="finalCheck(false)">No Match (False)</button>
+                <button class="button secondary" onclick="finalCheck(true)">It Matches (True)</button>
+            </div>
+        </div>
+
+        <!-- SCENE 5: FINAL VERDICT -->
+        <div id="scene-5" class="scene">
+            <h2 id="final-title">Mission Accomplished!</h2>
+            <div class="scroll-box">
+                <p id="final-explanation"></p>
+            </div>
+            <p>You have successfully identified an <strong>AI Hallucination</strong>. AI doesn't "know" history; it predicts words based on patterns. Always cross-check!</p>
+            <button class="button" onclick="location.reload()">Restart Mission</button>
+        </div>
+
+        <!-- Teacher Controls -->
+        <button class="teacher-btn" onclick="toggleTeacher()">TEACHER MODE [T]</button>
+        <div id="teacher-panel" class="teacher-panel">
+            <h3>Teacher Orchestration Notes</h3>
+            <hr><br>
+            <p><strong>Phase: Inquiry</strong> - Let students debate the Golden Tree. Many will want it to be true because it sounds like a fantasy game.</p><br>
+            <p><strong>Key Misconception:</strong> Students often think AI is a search engine. Explain it's a "Sentence Predictor" (Autofill on steroids).</p><br>
+            <p><strong>UK Spelling Check:</strong> Note use of "Archives", "Treasury", "Centres", "Initialise".</p><br>
+            <button class="button" onclick="toggleTeacher()">Close Panel</button>
+        </div>
+    </div>
+
+    <script>
+        let gameState = {
+            xp: 0,
+            lives: 3,
+            toolsUnlocked: 0,
+            sortedCorrectly: 0,
+            currentScene: 1
+        };
+
+        function updateUI() {
+            document.getElementById('xp-val').innerText = gameState.xp;
+            document.getElementById('progress-bar').style.width = (gameState.currentScene / 5) * 100 + "%";
+        }
+
+        function hunch(type) {
+            gameState.xp += 50;
+            updateUI();
+            goToScene(2);
+        }
+
+        function goToScene(n) {
+            document.querySelectorAll('.scene').forEach(s => s.classList.remove('active'));
+            document.getElementById(`scene-${n}`).classList.add('active');
+            gameState.currentScene = n;
+            updateUI();
+        }
+
+        function unlockTool(id) {
+            const tool = document.getElementById(`tool-${id}`);
+            if(!tool.classList.contains('unlocked')) {
+                tool.classList.add('unlocked');
+                gameState.toolsUnlocked++;
+                gameState.xp += 100;
+                updateUI();
+            }
+
+            const desc = document.getElementById('tool-description');
+            if(id === 1) desc.innerHTML = "<strong>AI Hallucination:</strong> AI predicts words, it doesn't 'know' facts. Sometimes it makes mistakes that look very real.";
+            if(id === 2) desc.innerHTML = "<strong>Reliability:</strong> Look for .gov or .org.uk. Be wary of blogs (.com) or social media with no named authors.";
+            if(id === 3) desc.innerHTML = "<strong>The Plan:</strong> 1. Read Carefully, 2. Identify Claim, 3. Search 2-3 Sources, 4. Compare, 5. Decide.";
+
+            if(gameState.toolsUnlocked === 3) {
+                document.getElementById('next-2').style.display = 'block';
+            }
+        }
+
+        // Drag & Drop Logic
+        function allowDrop(ev) {
+            ev.preventDefault();
+        }
+
+        function drag(ev) {
+            ev.dataTransfer.setData("text", ev.target.id);
+        }
+
+        function drop(ev, binType) {
+            ev.preventDefault();
+            var data = ev.dataTransfer.getData("text");
+            var item = document.getElementById(data);
+            
+            const isReliable = (data === 'item1' || data === 'item3');
+            
+            if((binType === 'trusted' && isReliable) || (binType === 'trash' && !isReliable)) {
+                item.style.opacity = "0.3";
+                item.setAttribute('draggable', 'false');
+                gameState.sortedCorrectly++;
+                gameState.xp += 50;
+                document.getElementById('sort-feedback').innerText = "Correct placement!";
+                document.getElementById('sort-feedback').style.color = "var(--mc-green)";
+            } else {
+                document.getElementById('sort-feedback').innerText = "Try again! Think about the domain extension.";
+                document.getElementById('sort-feedback').style.color = "var(--mc-red)";
+                gameState.xp -= 10;
+            }
+
+            if(gameState.sortedCorrectly === 4) {
+                document.getElementById('next-3').style.display = 'block';
+            }
+            updateUI();
+        }
+
+        function finalCheck(userSaysTrue) {
+            if(!userSaysTrue) {
+                gameState.xp += 500;
+                document.getElementById('final-title').innerText = "GLITCH NEUTRALISED!";
+                document.getElementById('final-explanation').innerText = "Correct! The National Archives show no record of a 'Golden Tree'. The AI hallucinated a fantasy story based on bits of Tudor history. Great fact-checking!";
+            } else {
+                document.getElementById('final-title').innerText = "MISSION FAILED...";
+                document.getElementById('final-explanation').innerText = "Oh no! You believed the AI despite the evidence. Remember: if official sources have no record of it, it's likely a hallucination.";
+            }
+            goToScene(5);
+        }
+
+        function toggleTeacher() {
+            const panel = document.getElementById('teacher-panel');
+            panel.style.display = (panel.style.display === 'block') ? 'none' : 'block';
+        }
+
+        // Keyboard shortcut for teacher mode
+        document.addEventListener('keydown', (e) => {
+            if(e.key.toLowerCase() === 't') toggleTeacher();
+        });
+    </script>
+</body>
+</html>
